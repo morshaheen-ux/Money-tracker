@@ -43,18 +43,18 @@ h2{font-size:15px;font-weight:600;margin:0}
 .tile .value{font-family:var(--num);font-variant-numeric:tabular-nums;font-size:20px;font-weight:600;overflow-wrap:anywhere}
 .tile.main{border-left:5px solid var(--accent)}
 .tile.main .value{font-size:34px;line-height:1.15}
-.tile.main.neg{border-left-color:var(--out)} .tile.main.neg .value{color:var(--out)}
+.tile.main.neg{border-left-color:var(--out)} .tile.neg .value{color:var(--out)}
 .banner{background:var(--warn-bg);color:var(--warn-ink);border-radius:8px;padding:10px 14px;font-size:14px}
 .rate{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:flex-end}
 .rate .grow{flex:1 1 260px}
-.forms{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.forms{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
 form{display:flex;flex-direction:column;gap:12px}
 .row{display:flex;gap:10px;flex-wrap:wrap}
 .field{display:flex;flex-direction:column;gap:4px;flex:1 1 120px;min-width:0}
 label{font-size:13px;color:var(--muted)}
-input{font:inherit;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:7px;padding:8px 10px;width:100%;min-width:0}
+input,select{font:inherit;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:7px;padding:8px 10px;width:100%;min-width:0}
 input.n{font-family:var(--num)}
-input:focus-visible,button:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 button{font:inherit;font-weight:600;border-radius:7px;padding:9px 14px;border:1px solid transparent;cursor:pointer}
 .primary{background:var(--accent);color:var(--accent-ink)}
 .ghost{background:transparent;color:var(--ink);border-color:var(--line)}
@@ -63,7 +63,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .preview{font-size:14px;min-height:21px}
 .err{color:var(--out);font-size:13px;min-height:19px}
 .tablebox{overflow-x:auto}
-table{width:100%;border-collapse:collapse;min-width:640px}
+table{width:100%;border-collapse:collapse;min-width:760px}
 th{font-size:12px;font-weight:600;color:var(--muted);text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
 td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
 th.r,td.r{text-align:right}
@@ -76,8 +76,8 @@ td.num{white-space:nowrap}
 a{color:var(--accent)}
 @media (max-width:760px){
   .summary{grid-template-columns:1fr 1fr} .tile.main{grid-column:1/-1}
-  .forms{grid-template-columns:1fr}
 }
+@media (max-width:900px){ .forms{grid-template-columns:1fr} }
 </style>
 </head>
 <body>
@@ -99,10 +99,10 @@ a{color:var(--accent)}
   </form>
 
   <section class="summary">
-    <div class="card tile main" id="balTile"><span class="label">Remaining balance (SYP)</span><span class="value" id="bal">0</span><span class="small muted" id="balUsd"></span></div>
-    <div class="card tile"><span class="label">USD converted</span><span class="value" id="tUsd">0</span></div>
-    <div class="card tile"><span class="label">SYP received from it</span><span class="value" id="tIn">0</span></div>
-    <div class="card tile"><span class="label">SYP paid out</span><span class="value" id="tOut">0</span></div>
+    <div class="card tile main" id="balTile"><span class="label">SYP balance</span><span class="value" id="bal">0</span><span class="small muted" id="balNote"></span></div>
+    <div class="card tile" id="usdTile"><span class="label">USD not exchanged yet</span><span class="value" id="usdBal">0</span><span class="small muted" id="usdNote2"></span></div>
+    <div class="card tile"><span class="label">Paid in SYP</span><span class="value" id="tOutS">0</span></div>
+    <div class="card tile"><span class="label">Paid in USD</span><span class="value" id="tOutU">0</span></div>
   </section>
 
   <section class="card rate">
@@ -115,32 +115,45 @@ a{color:var(--accent)}
       <div id="rateInfo">No rate saved yet.</div>
       <div>Check today's Damascus price at
         <a href="https://liranews.info/" target="_blank" rel="noopener">liranews.info</a> or
-        <a href="https://sp-today.com/" target="_blank" rel="noopener">sp-today.com</a>, then type it here. Each conversion keeps the rate it was entered with.</div>
+        <a href="https://sp-today.com/" target="_blank" rel="noopener">sp-today.com</a>, then type it here. Each exchange keeps the rate you typed for it.</div>
     </div>
   </section>
 
   <section class="forms">
-    <form class="card" id="usdForm" novalidate>
-      <h2>Add USD (converted to SYP)</h2>
+    <form class="card" id="inForm" novalidate>
+      <h2>1. Money received</h2>
       <div class="row">
-        <div class="field"><label for="usdAmt">Amount in USD</label><input class="n" id="usdAmt" inputmode="decimal" autocomplete="off" placeholder="100"></div>
-        <div class="field"><label for="usdRate">Rate for this conversion</label><input class="n" id="usdRate" inputmode="decimal" autocomplete="off"></div>
-        <div class="field"><label for="usdDate">Date</label><input id="usdDate" type="date"></div>
+        <div class="field"><label for="inAmt">Amount</label><input class="n" id="inAmt" inputmode="decimal" autocomplete="off" placeholder="100"></div>
+        <div class="field" style="flex:0 1 90px"><label for="inCur">Currency</label><select id="inCur"><option>USD</option><option>SYP</option></select></div>
       </div>
-      <div class="field"><label for="usdNote">Note (source, batch…)</label><input id="usdNote" dir="auto" autocomplete="off"></div>
-      <div class="preview num" id="usdPrev"></div>
-      <div class="row" style="align-items:center"><button class="primary" type="submit">Add to balance</button><span class="err" id="usdErr"></span></div>
+      <div class="field"><label for="inDate">Date</label><input id="inDate" type="date"></div>
+      <div class="field"><label for="inNote">From / note</label><input id="inNote" dir="auto" autocomplete="off"></div>
+      <div class="preview small muted" id="inPrev">USD stays as USD until you exchange it.</div>
+      <div class="row" style="align-items:center"><button class="primary" type="submit">Add received money</button><span class="err" id="inErr"></span></div>
+    </form>
+
+    <form class="card" id="fxForm" novalidate>
+      <h2>2. Exchange USD to SYP</h2>
+      <div class="row">
+        <div class="field"><label for="fxAmt">USD exchanged</label><input class="n" id="fxAmt" inputmode="decimal" autocomplete="off" placeholder="100"></div>
+        <div class="field"><label for="fxRate">Rate you got</label><input class="n" id="fxRate" inputmode="decimal" autocomplete="off"></div>
+      </div>
+      <div class="field"><label for="fxDate">Date</label><input id="fxDate" type="date"></div>
+      <div class="field"><label for="fxNote">Note</label><input id="fxNote" dir="auto" autocomplete="off"></div>
+      <div class="preview num" id="fxPrev"></div>
+      <div class="row" style="align-items:center"><button class="primary" type="submit">Record exchange</button><span class="err" id="fxErr"></span></div>
     </form>
 
     <form class="card" id="payForm" novalidate>
-      <h2>Add a payment (deducted)</h2>
+      <h2>3. Payment</h2>
       <div class="row">
-        <div class="field"><label for="payAmt">Amount in SYP</label><input class="n" id="payAmt" inputmode="decimal" autocomplete="off" placeholder="1,000"></div>
-        <div class="field"><label for="payDate">Date</label><input id="payDate" type="date"></div>
+        <div class="field"><label for="payAmt">Amount paid</label><input class="n" id="payAmt" inputmode="decimal" autocomplete="off" placeholder="1,000"></div>
+        <div class="field" style="flex:0 1 90px"><label for="payCur">Currency</label><select id="payCur"><option>SYP</option><option>USD</option></select></div>
       </div>
+      <div class="field"><label for="payDate">Date</label><input id="payDate" type="date"></div>
       <div class="field"><label for="payNote">Reason</label><input id="payNote" dir="auto" autocomplete="off"></div>
       <div class="preview num" id="payPrev"></div>
-      <div class="row" style="align-items:center"><button class="primary" type="submit">Deduct from balance</button><span class="err" id="payErr"></span></div>
+      <div class="row" style="align-items:center"><button class="primary" type="submit">Deduct payment</button><span class="err" id="payErr"></span></div>
     </form>
   </section>
 
@@ -148,7 +161,7 @@ a{color:var(--accent)}
     <div class="head" style="margin-bottom:8px"><h2>Ledger</h2><span class="small muted" id="count"></span></div>
     <div class="tablebox">
       <table>
-        <thead><tr><th>Date</th><th>Type</th><th>Details</th><th class="r">USD</th><th class="r">Rate</th><th class="r">SYP</th><th class="r">Balance after</th><th></th></tr></thead>
+        <thead><tr><th>Date</th><th>Type</th><th>Details</th><th class="r">USD</th><th class="r">Rate</th><th class="r">SYP</th><th class="r">USD left</th><th class="r">SYP balance</th><th></th></tr></thead>
         <tbody id="rows"></tbody>
       </table>
     </div>
@@ -188,53 +201,77 @@ var FIREBASE_VERSION = "10.12.2";
 (function(){
   "use strict";
   var $ = function(id){ return document.getElementById(id); };
-  var entries = [];            // {id, type:'usd'|'pay', date, usd, rate, syp, note, ts}
+  var entries = [];            // {id, type:'in'|'fx'|'pay', cur, amt, usd, rate, syp, note, date, ts}
   var rate = null;             // {value, date, source}
   var store = null;            // {setEntry(id,body), delEntry(id), setRate(doc)} once signed in
   var confirmId = null, rateTouched = false;
 
   function fmt(n, d){ return Number(n).toLocaleString("en-US",{minimumFractionDigits:0,maximumFractionDigits:d==null?2:d}); }
+  function sgn(n){ return (n>0?"+":n<0?"−":"")+fmt(Math.abs(n)); }
   function parseNum(s){ var v = parseFloat(String(s).replace(/,/g,"").replace(/[٠-٩]/g,function(c){return "٠١٢٣٤٥٦٧٨٩".indexOf(c);}).trim()); return isFinite(v) ? v : NaN; }
   function round2(n){ return Math.round(n*100)/100; }
   function today(){ var d=new Date(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
   function newId(){ return "e"+Date.now().toString(36)+Math.random().toString(36).slice(2,8); }
 
+  // One stored document -> one entry. Also reads entries saved by the first version of this page.
+  function norm(id,x){
+    x=x||{};
+    var e={id:id,date:String(x.date||""),note:String(x.note||""),ts:Number(x.ts)||0,
+           cur:x.cur==="USD"?"USD":"SYP",amt:Number(x.amt)||0,usd:Number(x.usd)||0,rate:Number(x.rate)||0,syp:Number(x.syp)||0};
+    if(x.type==="in"||x.type==="fx"){ e.type=x.type; }
+    else if(x.type==="usd"){ e.type="fx"; e.legacy=true; }          // old: USD received and exchanged in one step
+    else { e.type="pay"; if(!x.cur){ e.cur="SYP"; e.amt=e.syp; } }  // old payments were SYP only
+    return e;
+  }
+  // Effect of one entry on the two balances.
+  function delta(e){
+    if(e.type==="in")  return e.cur==="USD" ? {u:e.amt,s:0} : {u:0,s:e.amt};
+    if(e.type==="fx")  return {u:e.legacy?0:-e.usd, s:e.syp};
+    return e.cur==="USD" ? {u:-e.amt,s:0} : {u:0,s:-e.amt};
+  }
   function compute(list){
     var sorted = list.slice().sort(function(a,b){ return a.date<b.date?-1:a.date>b.date?1:(a.ts||0)-(b.ts||0); });
-    var bal=0, usd=0, tin=0, tout=0;
-    var out = sorted.map(function(e){
-      if(e.type==="usd"){ bal+=e.syp; usd+=e.usd; tin+=e.syp; } else { bal-=e.syp; tout+=e.syp; }
-      bal = round2(bal);
-      return {e:e, bal:bal};
+    var u=0, s=0, outS=0, outU=0, fxU=0, fxS=0;
+    var rows = sorted.map(function(e){
+      var d=delta(e); u=round2(u+d.u); s=round2(s+d.s);
+      if(e.type==="pay"){ if(e.cur==="USD") outU+=e.amt; else outS+=e.amt; }
+      if(e.type==="fx"){ fxU+=e.usd; fxS+=e.syp; }
+      return {e:e,d:d,u:u,s:s};
     });
-    return {rows:out, bal:bal, usd:round2(usd), tin:round2(tin), tout:round2(tout)};
+    return {rows:rows,u:u,s:s,outS:round2(outS),outU:round2(outU),avg:fxU>0?fxS/fxU:0};
   }
 
+  var LABEL={in:"Received",fx:"Exchange",pay:"Payment"};
   function render(){
     var c = compute(entries);
-    $("bal").textContent = fmt(c.bal);
-    $("balTile").classList.toggle("neg", c.bal<0);
-    $("balUsd").textContent = (rate && rate.value>0) ? "≈ " + fmt(c.bal/rate.value) + " USD at the saved rate" : "";
-    $("tUsd").textContent = fmt(c.usd);
-    $("tIn").textContent = fmt(c.tin);
-    $("tOut").textContent = fmt(c.tout);
+    $("bal").textContent = fmt(c.s);
+    $("balTile").classList.toggle("neg", c.s<0);
+    $("usdBal").textContent = fmt(c.u);
+    $("usdTile").classList.toggle("neg", c.u<0);
+    var r = rate && rate.value>0 ? rate.value : 0;
+    $("usdNote2").textContent = c.u<0 ? "More USD used than received. Check the entries." : (r&&c.u>0 ? "≈ "+fmt(c.u*r)+" SYP at the saved rate" : "");
+    $("balNote").textContent = (r&&c.u>0 ? "Total with USD held ≈ "+fmt(c.s+c.u*r)+" SYP" : "") + (c.avg? (r&&c.u>0?" · ":"")+"average rate so far "+fmt(c.avg) : "");
+    $("tOutS").textContent = fmt(c.outS);
+    $("tOutU").textContent = fmt(c.outU);
     $("count").textContent = entries.length ? entries.length + (entries.length===1?" entry":" entries") : "";
     var tb = $("rows"); tb.textContent = "";
     if(!c.rows.length){
       var tr=document.createElement("tr"), td=document.createElement("td");
-      td.colSpan=8; td.className="empty"; td.textContent="No entries yet. Add a USD amount first, then enter each payment as it happens.";
+      td.colSpan=9; td.className="empty"; td.textContent="No entries yet. Add the money you received, record each exchange, then enter payments as they happen.";
       tr.appendChild(td); tb.appendChild(tr); return;
     }
-    c.rows.slice().reverse().forEach(function(r){
-      var e=r.e, tr=document.createElement("tr");
+    c.rows.slice().reverse().forEach(function(x){
+      var e=x.e, tr=document.createElement("tr");
       function cell(text, cls){ var td=document.createElement("td"); if(cls) td.className=cls; td.textContent=text; tr.appendChild(td); return td; }
+      function money(v){ return cell(v?sgn(v):"","num r"+(v>0?" amt in":v<0?" amt out":"")); }
       cell(e.date,"num");
-      var t=cell(""); var p=document.createElement("span"); p.className="pill "+(e.type==="usd"?"in":"out"); p.textContent=e.type==="usd"?"USD in":"Payment"; t.appendChild(p);
+      var t=cell(""); var p=document.createElement("span"); p.className="pill "+(e.type==="pay"?"out":"in"); p.textContent=LABEL[e.type]; t.appendChild(p);
       var n=cell(e.note||""); n.dir="auto";
-      cell(e.type==="usd"?fmt(e.usd):"","num r");
-      cell(e.type==="usd"?fmt(e.rate):"","num r");
-      cell((e.type==="usd"?"+":"−")+fmt(e.syp),"num r amt "+(e.type==="usd"?"in":"out"));
-      var b=cell(fmt(r.bal),"num r"); if(r.bal<0) b.classList.add("amt","out");
+      money(e.type==="fx"&&e.legacy ? 0 : x.d.u);
+      cell(e.type==="fx"?fmt(e.rate):"","num r");
+      money(x.d.s);
+      var bu=cell(fmt(x.u),"num r"); if(x.u<0) bu.classList.add("amt","out");
+      var bs=cell(fmt(x.s),"num r"); if(x.s<0) bs.classList.add("amt","out");
       var a=cell("","r");
       var btn=document.createElement("button"); btn.type="button";
       if(confirmId===e.id){ btn.className="del danger"; btn.textContent="Confirm delete"; }
@@ -249,17 +286,19 @@ var FIREBASE_VERSION = "10.12.2";
   function renderRate(){
     if(rate && rate.value>0){
       if(!rateTouched) $("rateInput").value = rate.value;
-      if(!$("usdRate").value || !$("usdRate").dataset.touched) $("usdRate").value = rate.value;
+      if(!$("fxRate").value || !$("fxRate").dataset.touched) $("fxRate").value = rate.value;
       $("rateInfo").textContent = "Saved rate: " + fmt(rate.value) + " SYP per USD" + (rate.date?" · set "+rate.date:"") + (rate.source?" · "+rate.source:"");
     } else { $("rateInfo").textContent = "No rate saved yet."; }
     previews(); render();
   }
 
   function previews(){
-    var u=parseNum($("usdAmt").value), r=parseNum($("usdRate").value);
-    $("usdPrev").textContent = (u>0 && r>0) ? fmt(u)+" USD × "+fmt(r)+" = "+fmt(round2(u*r))+" SYP" : "";
-    var p=parseNum($("payAmt").value), bal=compute(entries).bal;
-    $("payPrev").textContent = p>0 ? "Balance after: "+fmt(round2(bal-p))+" SYP" : "";
+    var c=compute(entries);
+    $("inPrev").textContent = $("inCur").value==="USD" ? "USD stays as USD until you exchange it." : "Added straight to the SYP balance.";
+    var u=parseNum($("fxAmt").value), r=parseNum($("fxRate").value);
+    $("fxPrev").textContent = (u>0 && r>0) ? fmt(u)+" USD × "+fmt(r)+" = "+fmt(round2(u*r))+" SYP" : "USD held: "+fmt(c.u);
+    var p=parseNum($("payAmt").value), usd=$("payCur").value==="USD";
+    $("payPrev").textContent = p>0 ? (usd ? "USD left after: "+fmt(round2(c.u-p)) : "SYP balance after: "+fmt(round2(c.s-p))) : "";
   }
 
   function banner(msg){ $("banner").hidden=!msg; $("banner").textContent=msg||""; }
@@ -268,10 +307,10 @@ var FIREBASE_VERSION = "10.12.2";
   function addEntry(e){
     e.id=newId(); e.ts=Date.now();
     if(store){
-      store.setEntry(e.id,{type:e.type,date:e.date,usd:e.usd||0,rate:e.rate||0,syp:e.syp,note:e.note||"",ts:e.ts}).catch(fail);
+      store.setEntry(e.id,{type:e.type,date:e.date,cur:e.cur||"",amt:e.amt||0,usd:e.usd||0,rate:e.rate||0,syp:e.syp||0,note:e.note||"",ts:e.ts}).catch(fail);
       return;
     }
-    entries.push(e); render(); previews();
+    entries.push(norm(e.id,e)); render(); previews();
   }
   function removeEntry(id){
     confirmId=null;
@@ -279,40 +318,52 @@ var FIREBASE_VERSION = "10.12.2";
     entries = entries.filter(function(x){ return x.id!==id; }); render(); previews();
   }
 
-  $("usdForm").addEventListener("submit",function(ev){
+  $("inForm").addEventListener("submit",function(ev){
     ev.preventDefault();
-    var u=parseNum($("usdAmt").value), r=parseNum($("usdRate").value), d=$("usdDate").value;
-    if(!(u>0)){ $("usdErr").textContent="Enter the USD amount."; return; }
-    if(!(r>0)){ $("usdErr").textContent="Enter the exchange rate."; return; }
-    if(!d){ $("usdErr").textContent="Pick a date."; return; }
-    $("usdErr").textContent="";
-    addEntry({type:"usd",date:d,usd:u,rate:r,syp:round2(u*r),note:$("usdNote").value.trim()});
-    $("usdAmt").value=""; $("usdNote").value=""; previews();
+    var v=parseNum($("inAmt").value), d=$("inDate").value;
+    if(!(v>0)){ $("inErr").textContent="Enter the amount received."; return; }
+    if(!d){ $("inErr").textContent="Pick a date."; return; }
+    $("inErr").textContent="";
+    addEntry({type:"in",date:d,cur:$("inCur").value,amt:round2(v),note:$("inNote").value.trim()});
+    $("inAmt").value=""; $("inNote").value=""; previews();
+  });
+  $("fxForm").addEventListener("submit",function(ev){
+    ev.preventDefault();
+    var u=parseNum($("fxAmt").value), r=parseNum($("fxRate").value), d=$("fxDate").value, held=compute(entries).u;
+    if(!(u>0)){ $("fxErr").textContent="Enter the USD amount exchanged."; return; }
+    if(!(r>0)){ $("fxErr").textContent="Enter the rate you got."; return; }
+    if(!d){ $("fxErr").textContent="Pick a date."; return; }
+    if(u>held+0.001){ $("fxErr").textContent="You only hold "+fmt(held)+" USD. Add the received USD first."; return; }
+    $("fxErr").textContent="";
+    addEntry({type:"fx",date:d,usd:round2(u),rate:r,syp:round2(u*r),note:$("fxNote").value.trim()});
+    $("fxAmt").value=""; $("fxNote").value=""; previews();
   });
   $("payForm").addEventListener("submit",function(ev){
     ev.preventDefault();
-    var p=parseNum($("payAmt").value), d=$("payDate").value, note=$("payNote").value.trim();
+    var p=parseNum($("payAmt").value), d=$("payDate").value, note=$("payNote").value.trim(), cur=$("payCur").value, held=compute(entries).u;
     if(!(p>0)){ $("payErr").textContent="Enter the amount paid."; return; }
     if(!note){ $("payErr").textContent="Write what it was for."; return; }
     if(!d){ $("payErr").textContent="Pick a date."; return; }
+    if(cur==="USD" && p>held+0.001){ $("payErr").textContent="You only hold "+fmt(held)+" USD."; return; }
     $("payErr").textContent="";
-    addEntry({type:"pay",date:d,syp:round2(p),note:note});
+    addEntry({type:"pay",date:d,cur:cur,amt:round2(p),note:note});
     $("payAmt").value=""; $("payNote").value=""; previews();
   });
   $("rateSave").addEventListener("click",function(){
     var v=parseNum($("rateInput").value);
     if(!(v>0)){ $("rateInfo").textContent="Enter a rate above zero."; return; }
     var doc={value:v,date:today(),source:"entered by hand"};
-    rateTouched=false; delete $("usdRate").dataset.touched; $("usdRate").value=v;
+    rateTouched=false; delete $("fxRate").dataset.touched; $("fxRate").value=v;
     if(store){ store.setRate(doc).catch(fail); } else { rate=doc; renderRate(); }
   });
   $("rateInput").addEventListener("input",function(){ rateTouched=true; });
-  $("usdRate").addEventListener("input",function(){ this.dataset.touched="1"; previews(); });
-  ["usdAmt","payAmt"].forEach(function(id){ $(id).addEventListener("input",previews); });
+  $("fxRate").addEventListener("input",function(){ this.dataset.touched="1"; previews(); });
+  ["inAmt","fxAmt","payAmt"].forEach(function(id){ $(id).addEventListener("input",previews); });
+  ["inCur","payCur"].forEach(function(id){ $(id).addEventListener("change",previews); });
   document.addEventListener("click",function(ev){ if(confirmId && !(ev.target.closest && ev.target.closest(".del"))){ confirmId=null; render(); } });
 
-  $("usdDate").value=today(); $("payDate").value=today();
-  render();
+  ["inDate","fxDate","payDate"].forEach(function(id){ $(id).value=today(); });
+  render(); previews();
 
   // ---------- Firebase ----------
   var cfg = window.FIREBASE_CONFIG || {};
@@ -344,7 +395,7 @@ var FIREBASE_VERSION = "10.12.2";
       };
       function dead(){ $("status").textContent="Not saving"; banner("Saved entries cannot be read. Check the Firestore rules from the SETUP steps and your connection."); }
       unsubs.push(F.onSnapshot(F.collection(fs,root+"/entries"),function(snap){
-        entries = snap.docs.map(function(d){ var x=d.data()||{}; return {id:d.id,type:x.type==="usd"?"usd":"pay",date:String(x.date||""),usd:Number(x.usd)||0,rate:Number(x.rate)||0,syp:Number(x.syp)||0,note:String(x.note||""),ts:Number(x.ts)||0}; });
+        entries = snap.docs.map(function(d){ return norm(d.id,d.data()); });
         $("status").textContent = snap.metadata.fromCache ? "Offline copy. Changes sync when you reconnect." : "Saved automatically · "+user.email;
         render(); previews();
       },dead));
