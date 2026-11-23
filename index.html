@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>USD to SYP Cash Tracker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: one balance figure on top, two entry forms side by side, the ledger below with a running balance per row. */
+:root{
+  --paper:#F3F5F2; --card:#FFFFFF; --ink:#15211B; --muted:#5C6B63; --line:#D5DCD7;
+  --accent:#0B6E4F; --accent-ink:#FFFFFF; --in:#0B6E4F; --out:#B3261E; --warn-bg:#FFF4D6; --warn-ink:#6B4E00;
+  --body:"IBM Plex Sans Arabic","Segoe UI",Tahoma,Arial,sans-serif;
+  --num:"IBM Plex Mono","Consolas","Courier New",monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --paper:#101613; --card:#18211C; --ink:#E8EEEA; --muted:#9AA9A0; --line:#2C3A32;
+    --accent:#3FBF93; --accent-ink:#06261B; --in:#4FD0A2; --out:#FF8A80; --warn-bg:#3A3010; --warn-ink:#F3D98B;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --paper:#101613; --card:#18211C; --ink:#E8EEEA; --muted:#9AA9A0; --line:#2C3A32;
+  --accent:#3FBF93; --accent-ink:#06261B; --in:#4FD0A2; --out:#FF8A80; --warn-bg:#3A3010; --warn-ink:#F3D98B;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0}
+body{background:var(--paper);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.5}
+.wrap{max-width:1040px;margin:0 auto;padding:24px 16px 48px;display:flex;flex-direction:column;gap:20px}
+h1{font-size:20px;font-weight:700;margin:0}
+h2{font-size:15px;font-weight:600;margin:0}
+.head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
+.muted{color:var(--muted)} .small{font-size:13px}
+.num{font-family:var(--num);font-variant-numeric:tabular-nums}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px}
+.summary{display:grid;grid-template-columns:1.5fr 1fr 1fr 1fr;gap:12px}
+.tile{display:flex;flex-direction:column;gap:4px}
+.tile .label{font-size:13px;color:var(--muted)}
+.tile .value{font-family:var(--num);font-variant-numeric:tabular-nums;font-size:20px;font-weight:600;overflow-wrap:anywhere}
+.tile.main{border-left:5px solid var(--accent)}
+.tile.main .value{font-size:34px;line-height:1.15}
+.tile.main.neg{border-left-color:var(--out)} .tile.main.neg .value{color:var(--out)}
+.banner{background:var(--warn-bg);color:var(--warn-ink);border-radius:8px;padding:10px 14px;font-size:14px}
+.rate{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:flex-end}
+.rate .grow{flex:1 1 260px}
+.forms{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+form{display:flex;flex-direction:column;gap:12px}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+.field{display:flex;flex-direction:column;gap:4px;flex:1 1 120px;min-width:0}
+label{font-size:13px;color:var(--muted)}
+input{font:inherit;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:7px;padding:8px 10px;width:100%;min-width:0}
+input.n{font-family:var(--num)}
+input:focus-visible,button:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button{font:inherit;font-weight:600;border-radius:7px;padding:9px 14px;border:1px solid transparent;cursor:pointer}
+.primary{background:var(--accent);color:var(--accent-ink)}
+.ghost{background:transparent;color:var(--ink);border-color:var(--line)}
+.danger{background:var(--out);color:#fff}
+button:disabled{opacity:.5;cursor:not-allowed}
+.preview{font-size:14px;min-height:21px}
+.err{color:var(--out);font-size:13px;min-height:19px}
+.tablebox{overflow-x:auto}
+table{width:100%;border-collapse:collapse;min-width:640px}
+th{font-size:12px;font-weight:600;color:var(--muted);text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th.r,td.r{text-align:right}
+td.num{white-space:nowrap}
+.pill{display:inline-block;font-size:12px;font-weight:600;border-radius:999px;padding:1px 9px;border:1px solid currentColor;white-space:nowrap}
+.pill.in{color:var(--in)} .pill.out{color:var(--out)}
+.amt.in{color:var(--in)} .amt.out{color:var(--out)}
+.empty{padding:28px 10px;text-align:center;color:var(--muted)}
+.del{padding:3px 9px;font-size:12px;font-weight:500}
+a{color:var(--accent)}
+@media (max-width:760px){
+  .summary{grid-template-columns:1fr 1fr} .tile.main{grid-column:1/-1}
+  .forms{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="head">
+    <h1>USD to SYP Cash Tracker</h1>
+    <span class="row" style="align-items:center"><span class="muted small" id="status">Starting…</span><button class="ghost del" id="signOut" type="button" hidden>Sign out</button></span>
+  </div>
+
+  <div class="banner" id="banner" hidden></div>
+
+  <form class="card" id="loginForm" novalidate hidden>
+    <h2>Sign in to load and save your entries</h2>
+    <div class="row">
+      <div class="field"><label for="loginEmail">Email</label><input id="loginEmail" type="email" autocomplete="username"></div>
+      <div class="field"><label for="loginPass">Password</label><input id="loginPass" type="password" autocomplete="current-password"></div>
+    </div>
+    <div class="row" style="align-items:center"><button class="primary" type="submit">Sign in</button><span class="err" id="loginErr"></span></div>
+  </form>
+
+  <section class="summary">
+    <div class="card tile main" id="balTile"><span class="label">Remaining balance (SYP)</span><span class="value" id="bal">0</span><span class="small muted" id="balUsd"></span></div>
+    <div class="card tile"><span class="label">USD converted</span><span class="value" id="tUsd">0</span></div>
+    <div class="card tile"><span class="label">SYP received from it</span><span class="value" id="tIn">0</span></div>
+    <div class="card tile"><span class="label">SYP paid out</span><span class="value" id="tOut">0</span></div>
+  </section>
+
+  <section class="card rate">
+    <div class="field" style="flex:0 1 190px">
+      <label for="rateInput">Exchange rate (SYP for 1 USD)</label>
+      <input class="n" id="rateInput" inputmode="decimal" autocomplete="off">
+    </div>
+    <button class="ghost" id="rateSave" type="button">Save rate</button>
+    <div class="grow small muted">
+      <div id="rateInfo">No rate saved yet.</div>
+      <div>Check today's Damascus price at
+        <a href="https://liranews.info/" target="_blank" rel="noopener">liranews.info</a> or
+        <a href="https://sp-today.com/" target="_blank" rel="noopener">sp-today.com</a>, then type it here. Each conversion keeps the rate it was entered with.</div>
+    </div>
+  </section>
+
+  <section class="forms">
+    <form class="card" id="usdForm" novalidate>
+      <h2>Add USD (converted to SYP)</h2>
+      <div class="row">
+        <div class="field"><label for="usdAmt">Amount in USD</label><input class="n" id="usdAmt" inputmode="decimal" autocomplete="off" placeholder="100"></div>
+        <div class="field"><label for="usdRate">Rate for this conversion</label><input class="n" id="usdRate" inputmode="decimal" autocomplete="off"></div>
+        <div class="field"><label for="usdDate">Date</label><input id="usdDate" type="date"></div>
+      </div>
+      <div class="field"><label for="usdNote">Note (source, batch…)</label><input id="usdNote" dir="auto" autocomplete="off"></div>
+      <div class="preview num" id="usdPrev"></div>
+      <div class="row" style="align-items:center"><button class="primary" type="submit">Add to balance</button><span class="err" id="usdErr"></span></div>
+    </form>
+
+    <form class="card" id="payForm" novalidate>
+      <h2>Add a payment (deducted)</h2>
+      <div class="row">
+        <div class="field"><label for="payAmt">Amount in SYP</label><input class="n" id="payAmt" inputmode="decimal" autocomplete="off" placeholder="1,000"></div>
+        <div class="field"><label for="payDate">Date</label><input id="payDate" type="date"></div>
+      </div>
+      <div class="field"><label for="payNote">Reason</label><input id="payNote" dir="auto" autocomplete="off"></div>
+      <div class="preview num" id="payPrev"></div>
+      <div class="row" style="align-items:center"><button class="primary" type="submit">Deduct from balance</button><span class="err" id="payErr"></span></div>
+    </form>
+  </section>
+
+  <section class="card">
+    <div class="head" style="margin-bottom:8px"><h2>Ledger</h2><span class="small muted" id="count"></span></div>
+    <div class="tablebox">
+      <table>
+        <thead><tr><th>Date</th><th>Type</th><th>Details</th><th class="r">USD</th><th class="r">Rate</th><th class="r">SYP</th><th class="r">Balance after</th><th></th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+<!--
+  SETUP (once):
+  1. console.firebase.google.com > create a project > add a Web app > copy its firebaseConfig into FIREBASE_CONFIG below.
+  2. Build > Authentication > Sign-in method > enable Email/Password. Then Users > Add user (your email + a password).
+  3. Build > Firestore Database > Create database. Then Rules > paste and publish:
+
+     rules_version = '2';
+     service cloud.firestore {
+       match /databases/{database}/documents {
+         match /users/{uid}/{document=**} {
+           allow read, write: if request.auth != null && request.auth.uid == uid;
+         }
+       }
+     }
+
+  4. Authentication > Settings > Authorized domains > add YOURNAME.github.io
+  5. Upload this file to GitHub as index.html and turn on Pages (Settings > Pages > Deploy from branch).
+-->
+<script>
+// ===== Paste your Firebase web app config here =====
+var FIREBASE_CONFIG = {
+  apiKey: "PASTE_API_KEY",
+  authDomain: "PASTE_PROJECT.firebaseapp.com",
+  projectId: "PASTE_PROJECT_ID",
+  appId: "PASTE_APP_ID"
+};
+var FIREBASE_VERSION = "10.12.2";
+// ===================================================
+</script>
+<script>
+(function(){
+  "use strict";
+  var $ = function(id){ return document.getElementById(id); };
+  var entries = [];            // {id, type:'usd'|'pay', date, usd, rate, syp, note, ts}
+  var rate = null;             // {value, date, source}
+  var store = null;            // {setEntry(id,body), delEntry(id), setRate(doc)} once signed in
+  var confirmId = null, rateTouched = false;
+
+  function fmt(n, d){ return Number(n).toLocaleString("en-US",{minimumFractionDigits:0,maximumFractionDigits:d==null?2:d}); }
+  function parseNum(s){ var v = parseFloat(String(s).replace(/,/g,"").replace(/[٠-٩]/g,function(c){return "٠١٢٣٤٥٦٧٨٩".indexOf(c);}).trim()); return isFinite(v) ? v : NaN; }
+  function round2(n){ return Math.round(n*100)/100; }
+  function today(){ var d=new Date(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
+  function newId(){ return "e"+Date.now().toString(36)+Math.random().toString(36).slice(2,8); }
+
+  function compute(list){
+    var sorted = list.slice().sort(function(a,b){ return a.date<b.date?-1:a.date>b.date?1:(a.ts||0)-(b.ts||0); });
+    var bal=0, usd=0, tin=0, tout=0;
+    var out = sorted.map(function(e){
+      if(e.type==="usd"){ bal+=e.syp; usd+=e.usd; tin+=e.syp; } else { bal-=e.syp; tout+=e.syp; }
+      bal = round2(bal);
+      return {e:e, bal:bal};
+    });
+    return {rows:out, bal:bal, usd:round2(usd), tin:round2(tin), tout:round2(tout)};
+  }
+
+  function render(){
+    var c = compute(entries);
+    $("bal").textContent = fmt(c.bal);
+    $("balTile").classList.toggle("neg", c.bal<0);
+    $("balUsd").textContent = (rate && rate.value>0) ? "≈ " + fmt(c.bal/rate.value) + " USD at the saved rate" : "";
+    $("tUsd").textContent = fmt(c.usd);
+    $("tIn").textContent = fmt(c.tin);
+    $("tOut").textContent = fmt(c.tout);
+    $("count").textContent = entries.length ? entries.length + (entries.length===1?" entry":" entries") : "";
+    var tb = $("rows"); tb.textContent = "";
+    if(!c.rows.length){
+      var tr=document.createElement("tr"), td=document.createElement("td");
+      td.colSpan=8; td.className="empty"; td.textContent="No entries yet. Add a USD amount first, then enter each payment as it happens.";
+      tr.appendChild(td); tb.appendChild(tr); return;
+    }
+    c.rows.slice().reverse().forEach(function(r){
+      var e=r.e, tr=document.createElement("tr");
+      function cell(text, cls){ var td=document.createElement("td"); if(cls) td.className=cls; td.textContent=text; tr.appendChild(td); return td; }
+      cell(e.date,"num");
+      var t=cell(""); var p=document.createElement("span"); p.className="pill "+(e.type==="usd"?"in":"out"); p.textContent=e.type==="usd"?"USD in":"Payment"; t.appendChild(p);
+      var n=cell(e.note||""); n.dir="auto";
+      cell(e.type==="usd"?fmt(e.usd):"","num r");
+      cell(e.type==="usd"?fmt(e.rate):"","num r");
+      cell((e.type==="usd"?"+":"−")+fmt(e.syp),"num r amt "+(e.type==="usd"?"in":"out"));
+      var b=cell(fmt(r.bal),"num r"); if(r.bal<0) b.classList.add("amt","out");
+      var a=cell("","r");
+      var btn=document.createElement("button"); btn.type="button";
+      if(confirmId===e.id){ btn.className="del danger"; btn.textContent="Confirm delete"; }
+      else { btn.className="del ghost"; btn.textContent="Delete"; }
+      btn.setAttribute("aria-label",(confirmId===e.id?"Confirm delete ":"Delete ")+(e.note||e.date));
+      btn.addEventListener("click",function(){ if(confirmId===e.id){ removeEntry(e.id); } else { confirmId=e.id; render(); } });
+      a.appendChild(btn);
+      tb.appendChild(tr);
+    });
+  }
+
+  function renderRate(){
+    if(rate && rate.value>0){
+      if(!rateTouched) $("rateInput").value = rate.value;
+      if(!$("usdRate").value || !$("usdRate").dataset.touched) $("usdRate").value = rate.value;
+      $("rateInfo").textContent = "Saved rate: " + fmt(rate.value) + " SYP per USD" + (rate.date?" · set "+rate.date:"") + (rate.source?" · "+rate.source:"");
+    } else { $("rateInfo").textContent = "No rate saved yet."; }
+    previews(); render();
+  }
+
+  function previews(){
+    var u=parseNum($("usdAmt").value), r=parseNum($("usdRate").value);
+    $("usdPrev").textContent = (u>0 && r>0) ? fmt(u)+" USD × "+fmt(r)+" = "+fmt(round2(u*r))+" SYP" : "";
+    var p=parseNum($("payAmt").value), bal=compute(entries).bal;
+    $("payPrev").textContent = p>0 ? "Balance after: "+fmt(round2(bal-p))+" SYP" : "";
+  }
+
+  function banner(msg){ $("banner").hidden=!msg; $("banner").textContent=msg||""; }
+  function fail(){ banner("Could not save. Check your connection and that you are signed in, then try again."); }
+
+  function addEntry(e){
+    e.id=newId(); e.ts=Date.now();
+    if(store){
+      store.setEntry(e.id,{type:e.type,date:e.date,usd:e.usd||0,rate:e.rate||0,syp:e.syp,note:e.note||"",ts:e.ts}).catch(fail);
+      return;
+    }
+    entries.push(e); render(); previews();
+  }
+  function removeEntry(id){
+    confirmId=null;
+    if(store){ store.delEntry(id).catch(fail); return; }
+    entries = entries.filter(function(x){ return x.id!==id; }); render(); previews();
+  }
+
+  $("usdForm").addEventListener("submit",function(ev){
+    ev.preventDefault();
+    var u=parseNum($("usdAmt").value), r=parseNum($("usdRate").value), d=$("usdDate").value;
+    if(!(u>0)){ $("usdErr").textContent="Enter the USD amount."; return; }
+    if(!(r>0)){ $("usdErr").textContent="Enter the exchange rate."; return; }
+    if(!d){ $("usdErr").textContent="Pick a date."; return; }
+    $("usdErr").textContent="";
+    addEntry({type:"usd",date:d,usd:u,rate:r,syp:round2(u*r),note:$("usdNote").value.trim()});
+    $("usdAmt").value=""; $("usdNote").value=""; previews();
+  });
+  $("payForm").addEventListener("submit",function(ev){
+    ev.preventDefault();
+    var p=parseNum($("payAmt").value), d=$("payDate").value, note=$("payNote").value.trim();
+    if(!(p>0)){ $("payErr").textContent="Enter the amount paid."; return; }
+    if(!note){ $("payErr").textContent="Write what it was for."; return; }
+    if(!d){ $("payErr").textContent="Pick a date."; return; }
+    $("payErr").textContent="";
+    addEntry({type:"pay",date:d,syp:round2(p),note:note});
+    $("payAmt").value=""; $("payNote").value=""; previews();
+  });
+  $("rateSave").addEventListener("click",function(){
+    var v=parseNum($("rateInput").value);
+    if(!(v>0)){ $("rateInfo").textContent="Enter a rate above zero."; return; }
+    var doc={value:v,date:today(),source:"entered by hand"};
+    rateTouched=false; delete $("usdRate").dataset.touched; $("usdRate").value=v;
+    if(store){ store.setRate(doc).catch(fail); } else { rate=doc; renderRate(); }
+  });
+  $("rateInput").addEventListener("input",function(){ rateTouched=true; });
+  $("usdRate").addEventListener("input",function(){ this.dataset.touched="1"; previews(); });
+  ["usdAmt","payAmt"].forEach(function(id){ $(id).addEventListener("input",previews); });
+  document.addEventListener("click",function(ev){ if(confirmId && !(ev.target.closest && ev.target.closest(".del"))){ confirmId=null; render(); } });
+
+  $("usdDate").value=today(); $("payDate").value=today();
+  render();
+
+  // ---------- Firebase ----------
+  var cfg = window.FIREBASE_CONFIG || {};
+  if(!cfg.apiKey || /^PASTE_/.test(cfg.apiKey)){
+    $("status").textContent="Not connected";
+    banner("Firebase is not set up yet, so entries are lost when you close this page. Open this file in an editor and follow the SETUP steps written above the script.");
+    return;
+  }
+  var base="https://www.gstatic.com/firebasejs/"+(window.FIREBASE_VERSION||"10.12.2")+"/";
+  Promise.all([import(base+"firebase-app.js"),import(base+"firebase-auth.js"),import(base+"firebase-firestore.js")]).then(function(m){
+    var A=m[1], F=m[2];
+    var app=m[0].initializeApp(cfg), auth=A.getAuth(app), fs=F.getFirestore(app);
+    var unsubs=[];
+    function stop(){ unsubs.forEach(function(u){u();}); unsubs=[]; store=null; }
+
+    A.onAuthStateChanged(auth,function(user){
+      stop();
+      if(!user){
+        entries=[]; rate=null; renderRate();
+        $("loginForm").hidden=false; $("signOut").hidden=true; $("status").textContent="Signed out";
+        return;
+      }
+      $("loginForm").hidden=true; $("signOut").hidden=false; $("status").textContent="Loading saved entries…"; banner("");
+      var root="users/"+user.uid;
+      store={
+        setEntry:function(id,body){ return F.setDoc(F.doc(fs,root+"/entries/"+id),body); },
+        delEntry:function(id){ return F.deleteDoc(F.doc(fs,root+"/entries/"+id)); },
+        setRate:function(doc){ return F.setDoc(F.doc(fs,root+"/settings/rate"),doc); }
+      };
+      function dead(){ $("status").textContent="Not saving"; banner("Saved entries cannot be read. Check the Firestore rules from the SETUP steps and your connection."); }
+      unsubs.push(F.onSnapshot(F.collection(fs,root+"/entries"),function(snap){
+        entries = snap.docs.map(function(d){ var x=d.data()||{}; return {id:d.id,type:x.type==="usd"?"usd":"pay",date:String(x.date||""),usd:Number(x.usd)||0,rate:Number(x.rate)||0,syp:Number(x.syp)||0,note:String(x.note||""),ts:Number(x.ts)||0}; });
+        $("status").textContent = snap.metadata.fromCache ? "Offline copy. Changes sync when you reconnect." : "Saved automatically · "+user.email;
+        render(); previews();
+      },dead));
+      unsubs.push(F.onSnapshot(F.doc(fs,root+"/settings/rate"),function(snap){
+        if(snap.exists()){ var x=snap.data()||{}; rate={value:Number(x.value)||0,date:String(x.date||""),source:String(x.source||"")}; } else { rate=null; }
+        renderRate();
+      },function(){}));
+    });
+
+    $("loginForm").addEventListener("submit",function(ev){
+      ev.preventDefault(); $("loginErr").textContent="";
+      A.signInWithEmailAndPassword(auth,$("loginEmail").value.trim(),$("loginPass").value).then(function(){ $("loginPass").value=""; })
+       .catch(function(){ $("loginErr").textContent="Sign-in failed. Check the email and password."; });
+    });
+    $("signOut").addEventListener("click",function(){ A.signOut(auth); });
+  }).catch(function(){
+    $("status").textContent="Not connected";
+    banner("Firebase could not be loaded from this network, so entries are not being saved. Check your connection or try again later.");
+  });
+})();
+</script>
+</body>
+</html>
