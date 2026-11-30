@@ -7,7 +7,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-/* Layout idea: one balance figure on top, two entry forms side by side, the ledger below with a running balance per row. */
+/* Layout idea: two pages. Entries = balance on top, three entry forms, the ledger with a running balance per row.
+   Reports = month filter, totals for the period, month by month table, every entry in the period, payments by reason. */
 :root{
   --paper:#F3F5F2; --card:#FFFFFF; --ink:#15211B; --muted:#5C6B63; --line:#D5DCD7;
   --accent:#0B6E4F; --accent-ink:#FFFFFF; --in:#0B6E4F; --out:#B3261E; --warn-bg:#FFF4D6; --warn-ink:#6B4E00;
@@ -31,13 +32,19 @@
 html,body{margin:0}
 body{background:var(--paper);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.5}
 .wrap{max-width:1040px;margin:0 auto;padding:24px 16px 48px;display:flex;flex-direction:column;gap:20px}
+.view{display:flex;flex-direction:column;gap:20px}
 h1{font-size:20px;font-weight:700;margin:0}
 h2{font-size:15px;font-weight:600;margin:0}
+p{margin:0}
 .head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
 .muted{color:var(--muted)} .small{font-size:13px}
 .num{font-family:var(--num);font-variant-numeric:tabular-nums}
 .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line)}
+.tab{background:transparent;color:var(--muted);border:0;border-bottom:3px solid transparent;border-radius:0;padding:8px 14px}
+.tab[aria-current="page"]{color:var(--ink);border-bottom-color:var(--accent)}
 .summary{display:grid;grid-template-columns:1.5fr 1fr 1fr 1fr;gap:12px}
+.summary.rep{grid-template-columns:repeat(3,1fr)}
 .tile{display:flex;flex-direction:column;gap:4px}
 .tile .label{font-size:13px;color:var(--muted)}
 .tile .value{font-family:var(--num);font-variant-numeric:tabular-nums;font-size:20px;font-weight:600;overflow-wrap:anywhere}
@@ -45,13 +52,16 @@ h2{font-size:15px;font-weight:600;margin:0}
 .tile.main .value{font-size:34px;line-height:1.15}
 .tile.main.neg{border-left-color:var(--out)} .tile.neg .value{color:var(--out)}
 .banner{background:var(--warn-bg);color:var(--warn-ink);border-radius:8px;padding:10px 14px;font-size:14px}
-.rate{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:flex-end}
+.rate,.filters{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:flex-end}
 .rate .grow{flex:1 1 260px}
 .forms{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
 form{display:flex;flex-direction:column;gap:12px}
+form.editing{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent)}
 .row{display:flex;gap:10px;flex-wrap:wrap}
 .field{display:flex;flex-direction:column;gap:4px;flex:1 1 120px;min-width:0}
 label{font-size:13px;color:var(--muted)}
+label.check{display:flex;gap:8px;align-items:center;font-size:14px;color:var(--ink)}
+label.check input{width:auto}
 input,select{font:inherit;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:7px;padding:8px 10px;width:100%;min-width:0}
 input.n{font-family:var(--num)}
 input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
@@ -63,19 +73,26 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .preview{font-size:14px;min-height:21px}
 .err{color:var(--out);font-size:13px;min-height:19px}
 .tablebox{overflow-x:auto}
-table{width:100%;border-collapse:collapse;min-width:760px}
+table{width:100%;border-collapse:collapse;min-width:820px}
+table.narrow{min-width:480px}
 th{font-size:12px;font-weight:600;color:var(--muted);text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
 td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
 th.r,td.r{text-align:right}
 td.num{white-space:nowrap}
+tr.sel td{background:var(--warn-bg);color:var(--warn-ink)}
+tfoot td{font-weight:600;border-bottom:0}
 .pill{display:inline-block;font-size:12px;font-weight:600;border-radius:999px;padding:1px 9px;border:1px solid currentColor;white-space:nowrap}
 .pill.in{color:var(--in)} .pill.out{color:var(--out)}
 .amt.in{color:var(--in)} .amt.out{color:var(--out)}
 .empty{padding:28px 10px;text-align:center;color:var(--muted)}
-.del{padding:3px 9px;font-size:12px;font-weight:500}
+.mini{padding:3px 9px;font-size:12px;font-weight:500}
+.acts{white-space:nowrap} .acts button+button{margin-left:6px}
+.linkbtn{background:none;border:0;border-radius:3px;padding:0;color:var(--accent);font-weight:600;text-decoration:underline;white-space:nowrap}
+tr.sel .linkbtn{color:inherit}
+.stack{display:flex;flex-direction:column;gap:12px}
 a{color:var(--accent)}
 @media (max-width:760px){
-  .summary{grid-template-columns:1fr 1fr} .tile.main{grid-column:1/-1}
+  .summary,.summary.rep{grid-template-columns:1fr 1fr} .tile.main{grid-column:1/-1}
 }
 @media (max-width:900px){ .forms{grid-template-columns:1fr} }
 </style>
@@ -84,7 +101,7 @@ a{color:var(--accent)}
 <div class="wrap">
   <div class="head">
     <h1>USD to SYP Cash Tracker</h1>
-    <span class="row" style="align-items:center"><span class="muted small" id="status">Starting…</span><button class="ghost del" id="signOut" type="button" hidden>Sign out</button></span>
+    <span class="row" style="align-items:center"><span class="muted small" id="status">Starting…</span><button class="ghost mini" id="signOut" type="button" hidden>Sign out</button></span>
   </div>
 
   <div class="banner" id="banner" hidden></div>
@@ -98,74 +115,147 @@ a{color:var(--accent)}
     <div class="row" style="align-items:center"><button class="primary" type="submit">Sign in</button><span class="err" id="loginErr"></span></div>
   </form>
 
-  <section class="summary">
-    <div class="card tile main" id="balTile"><span class="label">SYP balance</span><span class="value" id="bal">0</span><span class="small muted" id="balNote"></span></div>
-    <div class="card tile" id="usdTile"><span class="label">USD not exchanged yet</span><span class="value" id="usdBal">0</span><span class="small muted" id="usdNote2"></span></div>
-    <div class="card tile"><span class="label">Paid in SYP</span><span class="value" id="tOutS">0</span></div>
-    <div class="card tile"><span class="label">Paid in USD</span><span class="value" id="tOutU">0</span></div>
-  </section>
+  <nav class="tabs" aria-label="Pages">
+    <button class="tab" id="tabEntries" type="button" aria-current="page">Entries</button>
+    <button class="tab" id="tabReports" type="button">Reports</button>
+  </nav>
 
-  <section class="card rate">
-    <div class="field" style="flex:0 1 190px">
-      <label for="rateInput">Exchange rate (SYP for 1 USD)</label>
-      <input class="n" id="rateInput" inputmode="decimal" autocomplete="off">
-    </div>
-    <button class="ghost" id="rateSave" type="button">Save rate</button>
-    <div class="grow small muted">
-      <div id="rateInfo">No rate saved yet.</div>
-      <div>Check today's Damascus price at
-        <a href="https://liranews.info/" target="_blank" rel="noopener">liranews.info</a> or
-        <a href="https://sp-today.com/" target="_blank" rel="noopener">sp-today.com</a>, then type it here. Each exchange keeps the rate you typed for it.</div>
-    </div>
-  </section>
+  <!-- ======================= ENTRIES PAGE ======================= -->
+  <div class="view" id="viewEntries">
+    <section class="summary">
+      <div class="card tile main" id="balTile"><span class="label">SYP balance</span><span class="value" id="bal">0</span><span class="small muted" id="balNote"></span></div>
+      <div class="card tile" id="usdTile"><span class="label">USD not exchanged yet</span><span class="value" id="usdBal">0</span><span class="small muted" id="usdNote2"></span></div>
+      <div class="card tile"><span class="label">Paid in SYP</span><span class="value" id="tOutS">0</span></div>
+      <div class="card tile"><span class="label">Paid in USD</span><span class="value" id="tOutU">0</span></div>
+    </section>
 
-  <section class="forms">
-    <form class="card" id="inForm" novalidate>
-      <h2>1. Money received</h2>
-      <div class="row">
-        <div class="field"><label for="inAmt">Amount</label><input class="n" id="inAmt" inputmode="decimal" autocomplete="off" placeholder="100"></div>
-        <div class="field" style="flex:0 1 90px"><label for="inCur">Currency</label><select id="inCur"><option>USD</option><option>SYP</option></select></div>
+    <section class="card rate">
+      <div class="field" style="flex:0 1 190px">
+        <label for="rateInput">Exchange rate (SYP for 1 USD)</label>
+        <input class="n" id="rateInput" inputmode="decimal" autocomplete="off">
       </div>
-      <div class="field"><label for="inDate">Date</label><input id="inDate" type="date"></div>
-      <div class="field"><label for="inNote">From / note</label><input id="inNote" dir="auto" autocomplete="off"></div>
-      <div class="preview small muted" id="inPrev">USD stays as USD until you exchange it.</div>
-      <div class="row" style="align-items:center"><button class="primary" type="submit">Add received money</button><span class="err" id="inErr"></span></div>
-    </form>
-
-    <form class="card" id="fxForm" novalidate>
-      <h2>2. Exchange USD to SYP</h2>
-      <div class="row">
-        <div class="field"><label for="fxAmt">USD exchanged</label><input class="n" id="fxAmt" inputmode="decimal" autocomplete="off" placeholder="100"></div>
-        <div class="field"><label for="fxRate">Rate you got</label><input class="n" id="fxRate" inputmode="decimal" autocomplete="off"></div>
+      <button class="ghost" id="rateSave" type="button">Save rate</button>
+      <div class="grow small muted">
+        <div id="rateInfo">No rate saved yet.</div>
+        <div>Check today's Damascus price at
+          <a href="https://liranews.info/" target="_blank" rel="noopener">liranews.info</a> or
+          <a href="https://sp-today.com/" target="_blank" rel="noopener">sp-today.com</a>, then type it here. Each exchange keeps the rate you typed for it.</div>
       </div>
-      <div class="field"><label for="fxDate">Date</label><input id="fxDate" type="date"></div>
-      <div class="field"><label for="fxNote">Note</label><input id="fxNote" dir="auto" autocomplete="off"></div>
-      <div class="preview num" id="fxPrev"></div>
-      <div class="row" style="align-items:center"><button class="primary" type="submit">Record exchange</button><span class="err" id="fxErr"></span></div>
-    </form>
+    </section>
 
-    <form class="card" id="payForm" novalidate>
-      <h2>3. Payment</h2>
-      <div class="row">
-        <div class="field"><label for="payAmt">Amount paid</label><input class="n" id="payAmt" inputmode="decimal" autocomplete="off" placeholder="1,000"></div>
-        <div class="field" style="flex:0 1 90px"><label for="payCur">Currency</label><select id="payCur"><option>SYP</option><option>USD</option></select></div>
+    <section class="forms">
+      <form class="card" id="inForm" novalidate>
+        <h2 id="inTitle">1. Money received</h2>
+        <div class="row">
+          <div class="field"><label for="inAmt">Amount</label><input class="n" id="inAmt" inputmode="decimal" autocomplete="off" placeholder="100"></div>
+          <div class="field" style="flex:0 1 90px"><label for="inCur">Currency</label><select id="inCur"><option>USD</option><option>SYP</option></select></div>
+        </div>
+        <div class="field"><label for="inDate">Date</label><input id="inDate" type="date"></div>
+        <div class="field"><label for="inNote">From / note</label><input id="inNote" dir="auto" autocomplete="off"></div>
+        <div class="preview small muted" id="inPrev">USD stays as USD until you exchange it.</div>
+        <div class="row" style="align-items:center"><button class="primary" id="inBtn" type="submit">Add received money</button><button class="ghost" id="inCancel" type="button" hidden>Cancel</button><span class="err" id="inErr"></span></div>
+      </form>
+
+      <form class="card" id="fxForm" novalidate>
+        <h2 id="fxTitle">2. Exchange USD to SYP</h2>
+        <div class="row">
+          <div class="field"><label for="fxAmt">USD exchanged</label><input class="n" id="fxAmt" inputmode="decimal" autocomplete="off" placeholder="100"></div>
+          <div class="field"><label for="fxRate">Rate you got</label><input class="n" id="fxRate" inputmode="decimal" autocomplete="off"></div>
+        </div>
+        <div class="field"><label for="fxDate">Date</label><input id="fxDate" type="date"></div>
+        <div class="field"><label for="fxNote">Note</label><input id="fxNote" dir="auto" autocomplete="off"></div>
+        <div class="preview num" id="fxPrev"></div>
+        <div class="row" style="align-items:center"><button class="primary" id="fxBtn" type="submit">Record exchange</button><button class="ghost" id="fxCancel" type="button" hidden>Cancel</button><span class="err" id="fxErr"></span></div>
+      </form>
+
+      <form class="card" id="payForm" novalidate>
+        <h2 id="payTitle">3. Payment</h2>
+        <div class="row">
+          <div class="field"><label for="payAmt">Amount paid</label><input class="n" id="payAmt" inputmode="decimal" autocomplete="off" placeholder="1,000"></div>
+          <div class="field" style="flex:0 1 90px"><label for="payCur">Currency</label><select id="payCur"><option>SYP</option><option>USD</option></select></div>
+        </div>
+        <div class="field"><label for="payDate">Date</label><input id="payDate" type="date"></div>
+        <div class="field"><label for="payNote">Reason</label><input id="payNote" dir="auto" autocomplete="off"></div>
+        <div class="preview num" id="payPrev"></div>
+        <div class="row" style="align-items:center"><button class="primary" id="payBtn" type="submit">Deduct payment</button><button class="ghost" id="payCancel" type="button" hidden>Cancel</button><span class="err" id="payErr"></span></div>
+      </form>
+    </section>
+
+    <section class="card">
+      <div class="head" style="margin-bottom:8px"><h2>Ledger</h2><span class="small muted" id="count"></span></div>
+      <div class="tablebox">
+        <table>
+          <thead><tr><th>Date</th><th>Type</th><th>Details</th><th class="r">USD</th><th class="r">Rate</th><th class="r">SYP</th><th class="r">USD left</th><th class="r">SYP balance</th><th></th></tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
       </div>
-      <div class="field"><label for="payDate">Date</label><input id="payDate" type="date"></div>
-      <div class="field"><label for="payNote">Reason</label><input id="payNote" dir="auto" autocomplete="off"></div>
-      <div class="preview num" id="payPrev"></div>
-      <div class="row" style="align-items:center"><button class="primary" type="submit">Deduct payment</button><span class="err" id="payErr"></span></div>
-    </form>
-  </section>
+    </section>
 
-  <section class="card">
-    <div class="head" style="margin-bottom:8px"><h2>Ledger</h2><span class="small muted" id="count"></span></div>
-    <div class="tablebox">
-      <table>
-        <thead><tr><th>Date</th><th>Type</th><th>Details</th><th class="r">USD</th><th class="r">Rate</th><th class="r">SYP</th><th class="r">USD left</th><th class="r">SYP balance</th><th></th></tr></thead>
-        <tbody id="rows"></tbody>
-      </table>
-    </div>
-  </section>
+    <section class="card stack">
+      <h2>Reset</h2>
+      <p class="small muted">Deletes every entry so you can start again from zero. This cannot be undone, so download a backup first.</p>
+      <div class="row">
+        <button class="ghost" id="backupBtn" type="button">Download backup (CSV)</button>
+        <button class="ghost" id="resetOpen" type="button">Reset tracker…</button>
+      </div>
+      <div class="stack" id="resetBox" hidden>
+        <div class="field" style="max-width:260px"><label for="resetText">Type RESET to confirm</label><input id="resetText" autocomplete="off" autocapitalize="characters"></div>
+        <label class="check"><input type="checkbox" id="resetRate"> Also clear the saved exchange rate</label>
+        <div class="row"><button class="danger" id="resetGo" type="button" disabled>Delete all entries</button><button class="ghost" id="resetCancel" type="button">Cancel</button></div>
+      </div>
+    </section>
+  </div>
+
+  <!-- ======================= REPORTS PAGE ======================= -->
+  <div class="view" id="viewReports" hidden>
+    <section class="card filters">
+      <div class="field" style="flex:0 1 200px"><label for="repMonth">Month</label><select id="repMonth"><option value="">All months</option></select></div>
+      <div class="field" style="flex:0 1 170px"><label for="repType">Type</label>
+        <select id="repType"><option value="all">All types</option><option value="pay">Payments</option><option value="in">Received</option><option value="fx">Exchanges</option></select></div>
+      <div class="field" style="flex:1 1 180px"><label for="repSearch">Search details / reason</label><input id="repSearch" dir="auto" autocomplete="off"></div>
+      <button class="ghost" id="repCsv" type="button">Download CSV</button>
+    </section>
+
+    <section class="summary rep">
+      <div class="card tile"><span class="label">Received in USD</span><span class="value" id="rInU">0</span></div>
+      <div class="card tile"><span class="label">Received in SYP</span><span class="value" id="rInS">0</span></div>
+      <div class="card tile"><span class="label">USD exchanged</span><span class="value" id="rFx">0</span><span class="small muted" id="rFxNote"></span></div>
+      <div class="card tile"><span class="label">Paid in SYP</span><span class="value" id="rOutS">0</span></div>
+      <div class="card tile"><span class="label">Paid in USD</span><span class="value" id="rOutU">0</span></div>
+      <div class="card tile" id="rEndTile"><span class="label" id="rEndLabel">SYP balance now</span><span class="value" id="rEnd">0</span><span class="small muted" id="rEndNote"></span></div>
+    </section>
+
+    <section class="card">
+      <div class="head" style="margin-bottom:8px"><h2>Month by month</h2><span class="small muted">Select a month to filter everything on this page.</span></div>
+      <div class="tablebox">
+        <table>
+          <thead><tr><th>Month</th><th class="r">Received USD</th><th class="r">Received SYP</th><th class="r">USD exchanged</th><th class="r">Avg rate</th><th class="r">Paid SYP</th><th class="r">Paid USD</th><th class="r">USD at end</th><th class="r">SYP at end</th></tr></thead>
+          <tbody id="repMonths"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="head" style="margin-bottom:8px"><h2 id="repListTitle">Entries</h2><span class="small muted" id="repCount"></span></div>
+      <div class="tablebox">
+        <table>
+          <thead><tr><th>Date</th><th>Type</th><th>Details</th><th class="r">USD</th><th class="r">Rate</th><th class="r">SYP</th><th class="r">USD left</th><th class="r">SYP balance</th><th></th></tr></thead>
+          <tbody id="repRows"></tbody>
+          <tfoot id="repFoot"></tfoot>
+        </table>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="head" style="margin-bottom:8px"><h2>Payments by reason</h2><span class="small muted">Payments with the same reason are added together.</span></div>
+      <div class="tablebox">
+        <table class="narrow">
+          <thead><tr><th>Reason</th><th class="r">Payments</th><th class="r">Total SYP</th><th class="r">Total USD</th></tr></thead>
+          <tbody id="repReasons"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
 </div>
 
 <!--
@@ -203,8 +293,10 @@ var FIREBASE_VERSION = "10.12.2";
   var $ = function(id){ return document.getElementById(id); };
   var entries = [];            // {id, type:'in'|'fx'|'pay', cur, amt, usd, rate, syp, note, date, ts}
   var rate = null;             // {value, date, source}
-  var store = null;            // {setEntry(id,body), delEntry(id), setRate(doc)} once signed in
+  var store = null;            // {setEntry(id,body), delEntry(id), setRate(doc), reset(ids,clearRate)} once signed in
   var confirmId = null, rateTouched = false;
+  var editing = null;          // id of the entry loaded into a form for editing
+  var monthKeys = "";          // months currently listed in the report filter
 
   function fmt(n, d){ return Number(n).toLocaleString("en-US",{minimumFractionDigits:0,maximumFractionDigits:d==null?2:d}); }
   function sgn(n){ return (n>0?"+":n<0?"−":"")+fmt(Math.abs(n)); }
@@ -212,6 +304,8 @@ var FIREBASE_VERSION = "10.12.2";
   function round2(n){ return Math.round(n*100)/100; }
   function today(){ var d=new Date(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
   function newId(){ return "e"+Date.now().toString(36)+Math.random().toString(36).slice(2,8); }
+  function byId(id){ for(var i=0;i<entries.length;i++){ if(entries[i].id===id) return entries[i]; } return null; }
+  function others(){ return editing ? entries.filter(function(x){ return x.id!==editing; }) : entries; }
 
   // One stored document -> one entry. Also reads entries saved by the first version of this page.
   function norm(id,x){
@@ -222,6 +316,10 @@ var FIREBASE_VERSION = "10.12.2";
     else if(x.type==="usd"){ e.type="fx"; e.legacy=true; }          // old: USD received and exchanged in one step
     else { e.type="pay"; if(!x.cur){ e.cur="SYP"; e.amt=e.syp; } }  // old payments were SYP only
     return e;
+  }
+  // Entry -> the document that is stored for it.
+  function body(e){
+    return {type:e.legacy?"usd":e.type,date:e.date,cur:e.cur||"",amt:e.amt||0,usd:e.usd||0,rate:e.rate||0,syp:e.syp||0,note:e.note||"",ts:e.ts};
   }
   // Effect of one entry on the two balances.
   function delta(e){
@@ -242,7 +340,36 @@ var FIREBASE_VERSION = "10.12.2";
   }
 
   var LABEL={in:"Received",fx:"Exchange",pay:"Payment"};
+
+  // ---------- shared table pieces ----------
+  function cell(tr, text, cls){ var td=document.createElement("td"); if(cls) td.className=cls; td.textContent=text; tr.appendChild(td); return td; }
+  function money(tr, v){ return cell(tr, v?sgn(v):"", "num r"+(v>0?" amt in":v<0?" amt out":"")); }
+  function emptyRow(tb, cols, text){
+    var tr=document.createElement("tr"), td=document.createElement("td");
+    td.colSpan=cols; td.className="empty"; td.textContent=text; tr.appendChild(td); tb.appendChild(tr);
+  }
+  // The first eight columns are the same in the ledger and in the report.
+  function entryCells(tr, x){
+    var e=x.e;
+    cell(tr, e.date, "num");
+    var t=cell(tr,""); var p=document.createElement("span"); p.className="pill "+(e.type==="pay"?"out":"in"); p.textContent=LABEL[e.type]; t.appendChild(p);
+    var n=cell(tr, e.note||""); n.dir="auto";
+    money(tr, x.d.u);
+    cell(tr, e.type==="fx"?fmt(e.rate):"", "num r");
+    money(tr, x.d.s);
+    var bu=cell(tr, fmt(x.u), "num r"); if(x.u<0) bu.classList.add("amt","out");
+    var bs=cell(tr, fmt(x.s), "num r"); if(x.s<0) bs.classList.add("amt","out");
+  }
+  function editButton(e){
+    var b=document.createElement("button"); b.type="button"; b.className="mini ghost"; b.textContent="Edit";
+    b.setAttribute("aria-label","Edit "+(e.note||e.date));
+    b.addEventListener("click",function(){ startEdit(e.id); });
+    return b;
+  }
+
+  // ---------- Entries page ----------
   function render(){
+    if(editing && !byId(editing)){ editing=null; setFormMode(); }   // the entry being edited was deleted elsewhere
     var c = compute(entries);
     $("bal").textContent = fmt(c.s);
     $("balTile").classList.toggle("neg", c.s<0);
@@ -254,33 +381,26 @@ var FIREBASE_VERSION = "10.12.2";
     $("tOutS").textContent = fmt(c.outS);
     $("tOutU").textContent = fmt(c.outU);
     $("count").textContent = entries.length ? entries.length + (entries.length===1?" entry":" entries") : "";
+    $("backupBtn").disabled = !entries.length;
     var tb = $("rows"); tb.textContent = "";
     if(!c.rows.length){
-      var tr=document.createElement("tr"), td=document.createElement("td");
-      td.colSpan=9; td.className="empty"; td.textContent="No entries yet. Add the money you received, record each exchange, then enter payments as they happen.";
-      tr.appendChild(td); tb.appendChild(tr); return;
+      emptyRow(tb, 9, "No entries yet. Add the money you received, record each exchange, then enter payments as they happen.");
     }
     c.rows.slice().reverse().forEach(function(x){
       var e=x.e, tr=document.createElement("tr");
-      function cell(text, cls){ var td=document.createElement("td"); if(cls) td.className=cls; td.textContent=text; tr.appendChild(td); return td; }
-      function money(v){ return cell(v?sgn(v):"","num r"+(v>0?" amt in":v<0?" amt out":"")); }
-      cell(e.date,"num");
-      var t=cell(""); var p=document.createElement("span"); p.className="pill "+(e.type==="pay"?"out":"in"); p.textContent=LABEL[e.type]; t.appendChild(p);
-      var n=cell(e.note||""); n.dir="auto";
-      money(e.type==="fx"&&e.legacy ? 0 : x.d.u);
-      cell(e.type==="fx"?fmt(e.rate):"","num r");
-      money(x.d.s);
-      var bu=cell(fmt(x.u),"num r"); if(x.u<0) bu.classList.add("amt","out");
-      var bs=cell(fmt(x.s),"num r"); if(x.s<0) bs.classList.add("amt","out");
-      var a=cell("","r");
+      if(editing===e.id) tr.className="sel";
+      entryCells(tr, x);
+      var a=cell(tr,"","r acts");
+      a.appendChild(editButton(e));
       var btn=document.createElement("button"); btn.type="button";
-      if(confirmId===e.id){ btn.className="del danger"; btn.textContent="Confirm delete"; }
-      else { btn.className="del ghost"; btn.textContent="Delete"; }
+      if(confirmId===e.id){ btn.className="mini del danger"; btn.textContent="Confirm delete"; }
+      else { btn.className="mini del ghost"; btn.textContent="Delete"; }
       btn.setAttribute("aria-label",(confirmId===e.id?"Confirm delete ":"Delete ")+(e.note||e.date));
       btn.addEventListener("click",function(){ if(confirmId===e.id){ removeEntry(e.id); } else { confirmId=e.id; render(); } });
       a.appendChild(btn);
       tb.appendChild(tr);
     });
+    renderReports(c);
   }
 
   function renderRate(){
@@ -288,12 +408,15 @@ var FIREBASE_VERSION = "10.12.2";
       if(!rateTouched) $("rateInput").value = rate.value;
       if(!$("fxRate").value || !$("fxRate").dataset.touched) $("fxRate").value = rate.value;
       $("rateInfo").textContent = "Saved rate: " + fmt(rate.value) + " SYP per USD" + (rate.date?" · set "+rate.date:"") + (rate.source?" · "+rate.source:"");
-    } else { $("rateInfo").textContent = "No rate saved yet."; }
+    } else {
+      if(!rateTouched) $("rateInput").value = "";
+      $("rateInfo").textContent = "No rate saved yet.";
+    }
     previews(); render();
   }
 
   function previews(){
-    var c=compute(entries);
+    var c=compute(others());     // while editing, show balances as if the edited entry were not there yet
     $("inPrev").textContent = $("inCur").value==="USD" ? "USD stays as USD until you exchange it." : "Added straight to the SYP balance.";
     var u=parseNum($("fxAmt").value), r=parseNum($("fxRate").value);
     $("fxPrev").textContent = (u>0 && r>0) ? fmt(u)+" USD × "+fmt(r)+" = "+fmt(round2(u*r))+" SYP" : "USD held: "+fmt(c.u);
@@ -304,19 +427,62 @@ var FIREBASE_VERSION = "10.12.2";
   function banner(msg){ $("banner").hidden=!msg; $("banner").textContent=msg||""; }
   function fail(){ banner("Could not save. Check your connection and that you are signed in, then try again."); }
 
-  function addEntry(e){
-    e.id=newId(); e.ts=Date.now();
-    if(store){
-      store.setEntry(e.id,{type:e.type,date:e.date,cur:e.cur||"",amt:e.amt||0,usd:e.usd||0,rate:e.rate||0,syp:e.syp||0,note:e.note||"",ts:e.ts}).catch(fail);
-      return;
-    }
-    entries.push(norm(e.id,e)); render(); previews();
+  // Adds a new entry, or replaces the one being edited (same id, same place in the order).
+  function saveEntry(e){
+    var old = editing ? byId(editing) : null;
+    if(old){ e.id=old.id; e.ts=old.ts||Date.now(); if(old.legacy && e.type==="fx") e.legacy=true; }
+    else { e.id=newId(); e.ts=Date.now(); }
+    if(store){ store.setEntry(e.id, body(e)).catch(fail); return; }
+    entries = entries.filter(function(x){ return x.id!==e.id; });
+    entries.push(norm(e.id, body(e))); render(); previews();
   }
   function removeEntry(id){
     confirmId=null;
+    if(editing===id) stopEdit();
     if(store){ store.delEntry(id).catch(fail); return; }
     entries = entries.filter(function(x){ return x.id!==id; }); render(); previews();
   }
+
+  // ---------- editing ----------
+  var FORMS={
+    in: {form:"inForm", title:"inTitle", btn:"inBtn", cancel:"inCancel", amt:"inAmt", note:"inNote", date:"inDate", err:"inErr", t0:"1. Money received",       t1:"Edit received money", b0:"Add received money"},
+    fx: {form:"fxForm", title:"fxTitle", btn:"fxBtn", cancel:"fxCancel", amt:"fxAmt", note:"fxNote", date:"fxDate", err:"fxErr", t0:"2. Exchange USD to SYP", t1:"Edit exchange",       b0:"Record exchange"},
+    pay:{form:"payForm",title:"payTitle",btn:"payBtn",cancel:"payCancel",amt:"payAmt",note:"payNote",date:"payDate",err:"payErr",t0:"3. Payment",             t1:"Edit payment",        b0:"Deduct payment"}
+  };
+  function setFormMode(){
+    var cur = editing ? byId(editing) : null;
+    Object.keys(FORMS).forEach(function(t){
+      var f=FORMS[t], on=!!cur && cur.type===t;
+      $(f.title).textContent = on ? f.t1 : f.t0;
+      $(f.btn).textContent = on ? "Save changes" : f.b0;
+      $(f.cancel).hidden = !on;
+      $(f.form).classList.toggle("editing", on);
+    });
+  }
+  function clearForm(t){
+    var f=FORMS[t];
+    $(f.amt).value=""; $(f.note).value=""; $(f.err).textContent=""; $(f.date).value=today();
+    if(t==="fx"){ delete $("fxRate").dataset.touched; $("fxRate").value = rate && rate.value>0 ? rate.value : ""; }
+  }
+  function startEdit(id){
+    var e=byId(id); if(!e) return;
+    if(editing) clearForm(byId(editing) ? byId(editing).type : e.type);
+    editing=id; confirmId=null;
+    var f=FORMS[e.type];
+    $(f.err).textContent=""; $(f.date).value=e.date; $(f.note).value=e.note;
+    if(e.type==="fx"){ $("fxAmt").value=e.usd; $("fxRate").value=e.rate; $("fxRate").dataset.touched="1"; }
+    else { $(f.amt).value=e.amt; $(e.type==="in"?"inCur":"payCur").value=e.cur; }
+    setFormMode(); showView("entries"); render(); previews();
+    $(f.form).scrollIntoView({block:"center"});
+    $(f.amt).focus();
+  }
+  function stopEdit(){
+    var e = editing ? byId(editing) : null;
+    editing=null; setFormMode();
+    if(e) clearForm(e.type);
+    render(); previews();
+  }
+  function done(t){ if(editing) stopEdit(); else { $(FORMS[t].amt).value=""; $(FORMS[t].note).value=""; previews(); } }
 
   $("inForm").addEventListener("submit",function(ev){
     ev.preventDefault();
@@ -324,36 +490,40 @@ var FIREBASE_VERSION = "10.12.2";
     if(!(v>0)){ $("inErr").textContent="Enter the amount received."; return; }
     if(!d){ $("inErr").textContent="Pick a date."; return; }
     $("inErr").textContent="";
-    addEntry({type:"in",date:d,cur:$("inCur").value,amt:round2(v),note:$("inNote").value.trim()});
-    $("inAmt").value=""; $("inNote").value=""; previews();
+    saveEntry({type:"in",date:d,cur:$("inCur").value,amt:round2(v),note:$("inNote").value.trim()});
+    done("in");
   });
   $("fxForm").addEventListener("submit",function(ev){
     ev.preventDefault();
-    var u=parseNum($("fxAmt").value), r=parseNum($("fxRate").value), d=$("fxDate").value, held=compute(entries).u;
+    var u=parseNum($("fxAmt").value), r=parseNum($("fxRate").value), d=$("fxDate").value, held=compute(others()).u;
+    var old = editing ? byId(editing) : null, legacy = !!(old && old.legacy);
     if(!(u>0)){ $("fxErr").textContent="Enter the USD amount exchanged."; return; }
     if(!(r>0)){ $("fxErr").textContent="Enter the rate you got."; return; }
     if(!d){ $("fxErr").textContent="Pick a date."; return; }
-    if(u>held+0.001){ $("fxErr").textContent="You only hold "+fmt(held)+" USD. Add the received USD first."; return; }
+    if(!legacy && u>held+0.001){ $("fxErr").textContent="You only hold "+fmt(held)+" USD. Add the received USD first."; return; }
     $("fxErr").textContent="";
-    addEntry({type:"fx",date:d,usd:round2(u),rate:r,syp:round2(u*r),note:$("fxNote").value.trim()});
-    $("fxAmt").value=""; $("fxNote").value=""; previews();
+    saveEntry({type:"fx",date:d,usd:round2(u),rate:r,syp:round2(u*r),note:$("fxNote").value.trim()});
+    done("fx");
   });
   $("payForm").addEventListener("submit",function(ev){
     ev.preventDefault();
-    var p=parseNum($("payAmt").value), d=$("payDate").value, note=$("payNote").value.trim(), cur=$("payCur").value, held=compute(entries).u;
+    var p=parseNum($("payAmt").value), d=$("payDate").value, note=$("payNote").value.trim(), cur=$("payCur").value, held=compute(others()).u;
     if(!(p>0)){ $("payErr").textContent="Enter the amount paid."; return; }
     if(!note){ $("payErr").textContent="Write what it was for."; return; }
     if(!d){ $("payErr").textContent="Pick a date."; return; }
     if(cur==="USD" && p>held+0.001){ $("payErr").textContent="You only hold "+fmt(held)+" USD."; return; }
     $("payErr").textContent="";
-    addEntry({type:"pay",date:d,cur:cur,amt:round2(p),note:note});
-    $("payAmt").value=""; $("payNote").value=""; previews();
+    saveEntry({type:"pay",date:d,cur:cur,amt:round2(p),note:note});
+    done("pay");
   });
+  ["inCancel","fxCancel","payCancel"].forEach(function(id){ $(id).addEventListener("click",stopEdit); });
+
   $("rateSave").addEventListener("click",function(){
     var v=parseNum($("rateInput").value);
     if(!(v>0)){ $("rateInfo").textContent="Enter a rate above zero."; return; }
     var doc={value:v,date:today(),source:"entered by hand"};
-    rateTouched=false; delete $("fxRate").dataset.touched; $("fxRate").value=v;
+    rateTouched=false;
+    if(!(editing && byId(editing) && byId(editing).type==="fx")){ delete $("fxRate").dataset.touched; $("fxRate").value=v; }
     if(store){ store.setRate(doc).catch(fail); } else { rate=doc; renderRate(); }
   });
   $("rateInput").addEventListener("input",function(){ rateTouched=true; });
@@ -361,6 +531,172 @@ var FIREBASE_VERSION = "10.12.2";
   ["inAmt","fxAmt","payAmt"].forEach(function(id){ $(id).addEventListener("input",previews); });
   ["inCur","payCur"].forEach(function(id){ $(id).addEventListener("change",previews); });
   document.addEventListener("click",function(ev){ if(confirmId && !(ev.target.closest && ev.target.closest(".del"))){ confirmId=null; render(); } });
+
+  // ---------- pages ----------
+  function showView(name){
+    var rep = name==="reports";
+    $("viewEntries").hidden = rep; $("viewReports").hidden = !rep;
+    if(rep){ $("tabReports").setAttribute("aria-current","page"); $("tabEntries").removeAttribute("aria-current"); }
+    else   { $("tabEntries").setAttribute("aria-current","page"); $("tabReports").removeAttribute("aria-current"); }
+  }
+  $("tabEntries").addEventListener("click",function(){ showView("entries"); });
+  $("tabReports").addEventListener("click",function(){ showView("reports"); });
+
+  // ---------- Reports page ----------
+  var MONTHS=["January","February","March","April","May","June","July","August","September","October","November","December"];
+  function monthOf(e){ return /^\d{4}-\d{2}/.test(e.date) ? e.date.slice(0,7) : ""; }
+  function monthLabel(k){ if(!k) return "No date"; var p=k.split("-"); return (MONTHS[Number(p[1])-1]||p[1])+" "+p[0]; }
+  function stats(rows){
+    var t={inU:0,inS:0,fxU:0,fxS:0,outS:0,outU:0};
+    rows.forEach(function(x){
+      var e=x.e;
+      if(e.type==="in"){ if(e.cur==="USD") t.inU+=e.amt; else t.inS+=e.amt; }
+      else if(e.type==="fx"){ t.fxU+=e.usd; t.fxS+=e.syp; }
+      else { if(e.cur==="USD") t.outU+=e.amt; else t.outS+=e.amt; }
+    });
+    Object.keys(t).forEach(function(k){ t[k]=round2(t[k]); });
+    return t;
+  }
+  // Rows shown in the report list, after the month, type and search filters.
+  function reportRows(c){
+    var m=$("repMonth").value, type=$("repType").value, q=$("repSearch").value.trim().toLowerCase();
+    var all = m==="" ? c.rows : c.rows.filter(function(x){ return monthOf(x.e)===m.replace("none",""); });
+    var shown = all.filter(function(x){
+      return (type==="all" || x.e.type===type) && (!q || (x.e.note||"").toLowerCase().indexOf(q)>=0);
+    });
+    return {month:m, period:all, shown:shown, q:q};
+  }
+
+  function renderReports(c){
+    c = c || compute(entries);
+    // month list (kept in step with the entries; "none" stands for entries without a date)
+    var seen={}, keys=[];
+    c.rows.forEach(function(x){ var k=monthOf(x.e)||"none"; if(!seen[k]){ seen[k]=true; keys.push(k); } });
+    keys.sort().reverse();
+    var sel=$("repMonth");
+    if(keys.join("|")!==monthKeys){
+      var was=sel.value; monthKeys=keys.join("|");
+      sel.textContent="";
+      [""].concat(keys).forEach(function(k){
+        var o=document.createElement("option"); o.value=k; o.textContent = k==="" ? "All months" : monthLabel(k==="none"?"":k); sel.appendChild(o);
+      });
+      sel.value = seen[was] ? was : "";
+    }
+
+    var f=reportRows(c), m=f.month, key=m==="none"?"":m;
+    var t=stats(f.period);
+    // balances when the period started and ended
+    var open={u:0,s:0}, close={u:c.u,s:c.s};
+    if(m!==""){
+      c.rows.forEach(function(x){ if(monthOf(x.e)<key) open={u:x.u,s:x.s}; });
+      close = f.period.length ? {u:f.period[f.period.length-1].u, s:f.period[f.period.length-1].s} : open;
+    }
+    $("rInU").textContent=fmt(t.inU); $("rInS").textContent=fmt(t.inS);
+    $("rFx").textContent=fmt(t.fxU);
+    $("rFxNote").textContent = t.fxU>0 ? "became "+fmt(t.fxS)+" SYP · average rate "+fmt(t.fxS/t.fxU) : "";
+    $("rOutS").textContent=fmt(t.outS); $("rOutU").textContent=fmt(t.outU);
+    $("rEndLabel").textContent = m==="" ? "SYP balance now" : "SYP balance at end of "+monthLabel(key);
+    $("rEnd").textContent=fmt(close.s);
+    $("rEndTile").classList.toggle("neg", close.s<0);
+    $("rEndNote").textContent = "USD held: "+fmt(close.u) + (m==="" ? "" : " · started with "+fmt(open.s)+" SYP and "+fmt(open.u)+" USD");
+
+    // month by month
+    var mb=$("repMonths"); mb.textContent="";
+    if(!keys.length) emptyRow(mb, 9, "Nothing to report yet.");
+    keys.forEach(function(k){
+      var kk=k==="none"?"":k, rows=c.rows.filter(function(x){ return monthOf(x.e)===kk; });
+      var s=stats(rows), last=rows[rows.length-1], tr=document.createElement("tr");
+      if(k===m) tr.className="sel";
+      var td=cell(tr,""); var b=document.createElement("button"); b.type="button"; b.className="linkbtn"; b.textContent=monthLabel(kk);
+      b.setAttribute("aria-pressed", k===m ? "true" : "false");
+      b.addEventListener("click",function(){ $("repMonth").value = (k===m ? "" : k); renderReports(); });
+      td.appendChild(b);
+      function n(v){ cell(tr, v?fmt(v):"", "num r"); }
+      n(s.inU); n(s.inS); n(s.fxU); n(s.fxU>0?s.fxS/s.fxU:0); n(s.outS); n(s.outU);
+      var eu=cell(tr, fmt(last.u), "num r"); if(last.u<0) eu.classList.add("amt","out");
+      var es=cell(tr, fmt(last.s), "num r"); if(last.s<0) es.classList.add("amt","out");
+      mb.appendChild(tr);
+    });
+
+    // entries in the period
+    var type=$("repType").value;
+    $("repListTitle").textContent = (type==="pay"?"Payments":type==="in"?"Money received":type==="fx"?"Exchanges":"Entries") + (m==="" ? "" : " in "+monthLabel(key));
+    $("repCount").textContent = f.shown.length ? f.shown.length+(f.shown.length===1?" entry":" entries") : "";
+    $("repCsv").disabled = !f.shown.length;
+    var tb=$("repRows"), tf=$("repFoot"); tb.textContent=""; tf.textContent="";
+    if(!f.shown.length){
+      emptyRow(tb, 9, c.rows.length ? "No entries match these filters." : "No entries yet. Add them on the Entries page.");
+    } else {
+      var su=0, ss=0;
+      f.shown.slice().reverse().forEach(function(x){
+        var tr=document.createElement("tr");
+        entryCells(tr, x);
+        cell(tr,"","r acts").appendChild(editButton(x.e));
+        tb.appendChild(tr); su+=x.d.u; ss+=x.d.s;
+      });
+      var fr=document.createElement("tr");
+      var lab=cell(fr,"Total of the rows shown"); lab.colSpan=3;
+      money(fr, round2(su)); cell(fr,""); money(fr, round2(ss)); cell(fr,""); cell(fr,""); cell(fr,"");
+      tf.appendChild(fr);
+    }
+
+    // payments by reason
+    var groups={}, order=[];
+    f.period.forEach(function(x){
+      var e=x.e; if(e.type!=="pay") return;
+      if(f.q && (e.note||"").toLowerCase().indexOf(f.q)<0) return;
+      var g=(e.note||"").trim().toLowerCase();
+      if(!groups[g]){ groups[g]={name:(e.note||"").trim()||"(no reason)",n:0,s:0,u:0}; order.push(groups[g]); }
+      groups[g].n++; if(e.cur==="USD") groups[g].u+=e.amt; else groups[g].s+=e.amt;
+    });
+    order.sort(function(a,b){ return b.s-a.s || b.u-a.u; });
+    var rb=$("repReasons"); rb.textContent="";
+    if(!order.length) emptyRow(rb, 4, "No payments in this period.");
+    order.forEach(function(g){
+      var tr=document.createElement("tr");
+      cell(tr, g.name).dir="auto";
+      cell(tr, String(g.n), "num r");
+      cell(tr, g.s?fmt(round2(g.s)):"", "num r");
+      cell(tr, g.u?fmt(round2(g.u)):"", "num r");
+      rb.appendChild(tr);
+    });
+  }
+  ["repMonth","repType"].forEach(function(id){ $(id).addEventListener("change",function(){ renderReports(); }); });
+  $("repSearch").addEventListener("input",function(){ renderReports(); });
+
+  // ---------- CSV ----------
+  function downloadCsv(rows, name){
+    var lines=[["Date","Type","Details","Currency","Amount","USD change","Rate","SYP change","USD left","SYP balance"]];
+    rows.forEach(function(x){
+      var e=x.e, note=e.note||"";
+      if(/^[=+\-@]/.test(note)) note="'"+note;      // keep spreadsheets from reading a note as a formula
+      lines.push([e.date, LABEL[e.type], note, e.type==="fx"?"USD":e.cur, e.type==="fx"?e.usd:e.amt, x.d.u, e.type==="fx"?e.rate:"", x.d.s, x.u, x.s]);
+    });
+    var text=lines.map(function(l){ return l.map(function(v){ return '"'+String(v).replace(/"/g,'""')+'"'; }).join(","); }).join("\r\n");
+    var url=URL.createObjectURL(new Blob(["﻿"+text],{type:"text/csv;charset=utf-8"}));
+    var a=document.createElement("a"); a.href=url; a.download=name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function(){ URL.revokeObjectURL(url); }, 1000);
+  }
+  $("repCsv").addEventListener("click",function(){
+    var f=reportRows(compute(entries));
+    downloadCsv(f.shown, "cash-tracker-"+(f.month||"all")+".csv");
+  });
+  $("backupBtn").addEventListener("click",function(){ downloadCsv(compute(entries).rows, "cash-tracker-backup-"+today()+".csv"); });
+
+  // ---------- reset ----------
+  function closeReset(){ $("resetBox").hidden=true; $("resetText").value=""; $("resetRate").checked=false; $("resetGo").disabled=true; }
+  $("resetOpen").addEventListener("click",function(){ $("resetBox").hidden=false; $("resetText").focus(); });
+  $("resetCancel").addEventListener("click",closeReset);
+  $("resetText").addEventListener("input",function(){ $("resetGo").disabled = this.value.trim().toUpperCase()!=="RESET"; });
+  $("resetGo").addEventListener("click",function(){
+    var ids=entries.map(function(e){ return e.id; }), clr=$("resetRate").checked;
+    closeReset();
+    if(editing) stopEdit();
+    confirmId=null;
+    if(store){ store.reset(ids, clr).catch(fail); return; }
+    entries=[];
+    if(clr){ rate=null; rateTouched=false; $("fxRate").value=""; renderRate(); } else { render(); previews(); }
+  });
 
   ["inDate","fxDate","payDate"].forEach(function(id){ $(id).value=today(); });
   render(); previews();
@@ -391,7 +727,18 @@ var FIREBASE_VERSION = "10.12.2";
       store={
         setEntry:function(id,body){ return F.setDoc(F.doc(fs,root+"/entries/"+id),body); },
         delEntry:function(id){ return F.deleteDoc(F.doc(fs,root+"/entries/"+id)); },
-        setRate:function(doc){ return F.setDoc(F.doc(fs,root+"/settings/rate"),doc); }
+        setRate:function(doc){ return F.setDoc(F.doc(fs,root+"/settings/rate"),doc); },
+        // Deletes every entry (in groups, because one batch holds at most 500 writes) and, if asked, the saved rate.
+        reset:function(ids,clearRate){
+          var jobs=[];
+          for(var i=0;i<ids.length;i+=400){
+            var b=F.writeBatch(fs);
+            ids.slice(i,i+400).forEach(function(id){ b.delete(F.doc(fs,root+"/entries/"+id)); });
+            jobs.push(b.commit());
+          }
+          if(clearRate) jobs.push(F.deleteDoc(F.doc(fs,root+"/settings/rate")));
+          return Promise.all(jobs);
+        }
       };
       function dead(){ $("status").textContent="Not saving"; banner("Saved entries cannot be read. Check the Firestore rules from the SETUP steps and your connection."); }
       unsubs.push(F.onSnapshot(F.collection(fs,root+"/entries"),function(snap){
